@@ -1,0 +1,58 @@
+.tags-combo {
+    flex: 1;
+    min-width: 200px;
+    position: relative;
+}
+
+.tags-combo input {
+    width: 100%;
+    padding: 0.5rem;
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    font-size: 0.9rem;
+    background: var(--card-bg);
+    color: var(--text);
+}
+
+.tags-dropdown {
+    display: none;
+    position: fixed;
+    min-width: 250px;
+    max-height: 200px;
+    overflow-y: auto;
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    background: #fff;
+    z-index: 1000;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    padding: 0.25rem 0;
+}
+
+.tags-dropdown.show { 
+    display: block; 
+}
+
+.tags-dropdown-item {
+    padding: 0.75rem;
+    cursor: pointer;
+    border-bottom: 1px solid #eee;
+    color: #333;
+    font-size: 14px;
+}
+
+.tags-dropdown-item:last-child { border-bottom: none; }
+
+.tags-dropdown-item:hover { background: var(--border); }
+
+.tags-dropdown-item.selected { background: var(--primary); color: white; }
+
+.tags-dropdown-empty { padding: 0.5rem; color: var(--text-secondary); font-style: italic; }
+
+body.dark-mode .tags-dropdown {
+    background: #1f2937;
+}
+
+body.dark-mode .tags-dropdown-item {
+    color: #f3f4f6;
+    border-bottom-color: #374151;
+}

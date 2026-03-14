@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Personal Space</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/themes/prism-tomorrow.min.css">
+</head>
+<body>
+    <header>
+        <div class="container">
+            <div class="logo" onclick="app.showPage('home')">My Personal Space</div>
+            <button id="darkModeToggle" class="btn btn-secondary" onclick="app.toggleDarkMode()">🌙</button>
+        </div>
+    </header>
+
+    <main class="container">
+        <aside class="sidebar">
+            <div class="sidebar-section">
+                <div class="sidebar-title">Time</div>
+                <ul class="sidebar-list" id="timeFilter">
+                    <li><a href="#" class="active" data-filter="all">All Posts</a></li>
+                </ul>
+            </div>
+            <div class="sidebar-section">
+                <div class="sidebar-title">Tags</div>
+                <ul class="sidebar-list" id="tagFilter">
+                    <li><a href="#" data-filter="all">All Tags</a></li>
+                </ul>
+            </div>
+            <button class="new-post-btn" onclick="app.createNewPost()">+ New Post</button>
+        </aside>
+
+        <div class="content">
+            <div id="homePage" class="page active">
+                <h1>Recent Posts</h1>
+                <p style="color: var(--text-light); margin-bottom: 2rem;">Latest notes and learning logs</p>
+                <div id="recentPosts"></div>
+            </div>
+
+            <div id="postsPage" class="page">
+                <h1>All Posts</h1>
+                <p style="color: var(--text-light); margin-bottom: 2rem;">Browse all notes and learning logs</p>
+                <div id="allPosts"></div>
+            </div>
+
+            <div id="viewPage" class="page">
+                <div id="postView"></div>
+            </div>
+
+            <div id="editorPage" class="editor-page">
+                <div class="editor-container">
+                    <div class="editor-toolbar">
+                        <button onclick="app.editorUndo()" title="Undo"><span class="icon">↩️</span></button>
+                        <button onclick="app.editorRedo()" title="Redo"><span class="icon">↪️</span></button>
+                        <span class="spacer"></span>
+                        <button onclick="app.insertMarkdown('**', '**')" title="Bold"><span class="icon">B</span></button>
+                        <button onclick="app.insertMarkdown('*', '*')" title="Italic"><span class="icon">I</span></button>
+                        <button onclick="app.insertMarkdown('# ', '')" title="Heading 1"><span class="icon">H1</span></button>
+                        <button onclick="app.insertMarkdown('## ', '')" title="Heading 2"><span class="icon">H2</span></button>
+                        <button onclick="app.insertMarkdown('### ', '')" title="Heading 3"><span class="icon">H3</span></button>
+                        <button onclick="app.insertMarkdown('- ', '')" title="Bullet List"><span class="icon">≡</span></button>
+                        <button onclick="app.insertMarkdown('1. ', '')" title="Numbered List"><span class="icon">1.</span></button>
+                        <button onclick="app.insertMarkdown('`', '`')" title="Inline Code"><span class="icon">{ }</span></button>
+                        <select id="languageSelect" class="language-select" title="Select Language">
+                            <option value="cpp">C++</option>
+                            <option value="c">C</option>
+                            <option value="python">Python</option>
+                            <option value="javascript">JavaScript</option>
+                            <option value="java">Java</option>
+                            <option value="rust">Rust</option>
+                            <option value="json">JSON</option>
+                            <option value="typescript">TypeScript</option>
+                            <option value="sql">SQL</option>
+                        </select>
+                        <button onclick="app.insertCodeBlock(document.getElementById('languageSelect').value)" title="Code Block"><span class="icon">📝</span></button>
+                        <button onclick="app.insertMarkdown('[', '](url)')" title="Link"><span class="icon">🔗</span></button>
+                        <button onclick="app.insertMarkdown('![', '](url)', 'alt text')" title="Image"><span class="icon">🖼️</span></button>
+                        <button onclick="app.togglePreview()" id="previewBtn" title="Preview"><span class="icon">👁️</span></button>
+                    </div>
+                    <div class="editor-main" id="editorMain">
+                        <textarea class="editor-input" id="editorContent" placeholder="Write your content in Markdown..."></textarea>
+                        <div class="editor-preview" id="editorPreview"></div>
+                    </div>
+                    <div class="editor-meta">
+                        <input type="text" id="editorTitle" placeholder="Title">
+                        <div class="tags-combo">
+                            <input type="text" id="editorTags" placeholder="Tags (comma separated)">
+                            <div class="tags-dropdown" id="tagsDropdown"></div>
+                        </div>
+                    </div>
+                    <div class="editor-actions">
+                        <div class="actions-left">
+                            <button class="btn btn-danger" id="deletePostBtn" style="display:none;" onclick="app.deleteCurrentPost()">Delete</button>
+                        </div>
+                        <div class="actions-right">
+                            <button class="btn btn-primary" onclick="app.savePost()">Save</button>
+                            <button class="btn btn-secondary" onclick="app.cancelEdit()">Back</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Modal System -->
+    <div id="modalOverlay" class="modal-overlay hidden">
+        <div class="modal" id="modalContent">
+            <div class="modal-title" id="modalTitle">Title</div>
+            <div class="modal-message" id="modalMessage"></div>
+            <input type="text" class="modal-input hidden" id="modalInput" placeholder="Enter text...">
+            <div class="modal-actions" id="modalActions">
+                <button class="btn btn-secondary" id="modalCancel">Cancel</button>
+                <button class="btn btn-primary" id="modalConfirm">OK</button>
+            </div>
+        </div>
+    </div>
+
+    <footer>
+        <div class="container">
+            <p>&copy; 2026 My Personal Space</p>
+        </div>
+    </footer>
+
+    <!-- Load Prism core and C language first (required by C++) -->
+    <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/prism.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-c.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-cpp.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-python.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-javascript.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-java.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-rust.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-json.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-typescript.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-sql.min.js"></script>
+    <script type="module" src="/src/main.js"></script>
+</body>
+</html>

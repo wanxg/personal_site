@@ -1,0 +1,144 @@
+.card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 0.75rem;
+    padding: 1.25rem;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.card:hover {
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    transform: translateY(-2px);
+}
+
+.card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 0.5rem;
+}
+
+.card-title {
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: var(--text);
+}
+
+.card-meta {
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+    margin-bottom: 0.5rem;
+}
+
+.card-excerpt {
+    color: var(--text-secondary);
+    font-size: 0.9rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+}
+
+.tag {
+    display: inline-block;
+    padding: 0.2rem 0.5rem;
+    background: var(--border);
+    border-radius: 0.25rem;
+    font-size: 0.75rem;
+    color: var(--text);
+    margin-right: 0.25rem;
+    margin-top: 0.25rem;
+    cursor: pointer;
+}
+
+.tag:hover {
+    background: var(--primary);
+    color: white;
+}
+
+.remove-tag {
+    margin-left: 0.25rem;
+    font-weight: bold;
+}
+
+.remove-tag:hover {
+    color: #dc2626;
+}
+
+.note-view {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 0.75rem;
+    padding: 1.5rem;
+}
+
+.note-view-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1rem;
+}
+
+.note-view-title {
+    font-size: 1.5rem;
+    font-weight: 700;
+}
+
+.note-view-actions {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.note-view-meta {
+    color: var(--text-secondary);
+    margin-bottom: 1rem;
+}
+
+.note-view-tags {
+    margin-bottom: 1rem;
+}
+
+.note-view-content {
+    line-height: 1.8;
+}
+
+.note-view-content img {
+    max-width: 100%;
+    border-radius: 0.5rem;
+}
+
+.note-view-content h1 { font-size: 1.5rem; margin: 1.5rem 0 0.75rem; }
+.note-view-content h2 { font-size: 1.25rem; margin: 1.5rem 0 0.75rem; }
+.note-view-content h3 { font-size: 1.1rem; margin: 1.5rem 0 0.75rem; }
+.note-view-content p { margin-bottom: 1rem; }
+.note-view-content ul, .note-view-content ol { margin: 0.5rem 0 1rem 1.5rem; }
+.note-view-content li { margin-bottom: 0.25rem; }
+.note-view-content pre { margin: 1.5rem 0; }
+.note-view-content code:not([class*="language-"]) {
+    background: var(--border);
+    padding: 0.2rem 0.4rem;
+    border-radius: 0.25rem;
+    font-size: 0.875rem;
+}
+.note-view-content pre code {
+    display: block;
+    padding: 1rem;
+    overflow-x: auto;
+}
+.note-view-content .markdown-image,
+.note-view-content img {
+    max-width: 100%;
+    height: auto;
+    border-radius: 0.5rem;
+    margin: 1rem 0;
+}
+
+@media (max-width: 768px) {
+    .note-view-header {
+        flex-direction: column;
+        gap: 1rem;
+        align-items: flex-start;
+    }
+}
