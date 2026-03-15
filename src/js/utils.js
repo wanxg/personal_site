@@ -100,3 +100,28 @@ export function getRelativeTime(timestamp) {
     
     return formatDate(timestamp);
 }
+
+export function sortPosts(posts) {
+    return [...posts].sort((a, b) => {
+        const aTime = a.updatedAt || a.date;
+        const bTime = b.updatedAt || b.date;
+        return bTime - aTime;
+    });
+}
+
+export function getPageTitle(currentFilter) {
+    const parts = [];
+    
+    if (currentFilter.time !== 'all') {
+        let label = currentFilter.time.replace('year-', '').replace('month-', '');
+        parts.push(label);
+    }
+    
+    if (currentFilter.tag !== 'all') {
+        let label = currentFilter.tag.replace('tag-', '');
+        if (label === 'None') label = '(No Tags)';
+        parts.push(label);
+    }
+    
+    return parts.length > 0 ? parts.join(', ') : 'Recent Posts';
+}

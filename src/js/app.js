@@ -1,4 +1,4 @@
-import { STORAGE_KEY, generateId, formatDate, formatMonthYear, getYear, sanitizeTag, getFirstParagraph, getReadingTime, getWordCount, getFirstImage, getRelativeTime, stripMarkdown } from './utils.js';
+import { STORAGE_KEY, generateId, formatDate, formatMonthYear, getYear, sanitizeTag, getFirstParagraph, getReadingTime, getWordCount, getFirstImage, getRelativeTime, stripMarkdown, sortPosts, getPageTitle } from './utils.js';
 import { loadData, saveData } from './storage.js';
 import { initTagsCombo } from './components/tagsCombo.js';
 import { initModal, showModal, closeModal } from './components/modal.js';
@@ -89,6 +89,7 @@ class App {
         
         this.bindEvents();
         this.renderAll();
+        this.updatePageTitle();
         this.initDarkMode();
         initTagsCombo(() => this.getAllTags());
         
@@ -125,6 +126,11 @@ class App {
         
         document.getElementById('logo')?.addEventListener('click', () => {
             this.data.savedScrollPosition = 0;
+            this.data.currentFilter = { time: 'all', tag: 'all' };
+            this.data.visiblePosts = POSTS_PER_PAGE;
+            this.renderTimeFilter();
+            this.renderTagFilter();
+            this.updatePageTitle();
             this.showPage('home');
         });
         document.getElementById('newPostBtn')?.addEventListener('click', () => this.createNewPost());
@@ -140,6 +146,7 @@ class App {
                 this.data.visiblePosts = POSTS_PER_PAGE;
                 this.renderTimeFilter();
                 this.renderPostsList(this.data.posts, 'allPosts');
+                this.updatePageTitle();
                 this.showPage('posts');
             }
         });
@@ -156,6 +163,7 @@ class App {
                         this.data.visiblePosts = POSTS_PER_PAGE;
                         this.renderTimeFilter();
                         this.renderTagFilter();
+                        this.updatePageTitle();
                         this.showPage('posts');
                         this.renderPostsList(this.data.posts, 'allPosts');
                     } else if (filter.startsWith('tag-')) {
@@ -228,11 +236,15 @@ class App {
         this.renderRecentPosts();
     }
 
+    updatePageTitle() {
+        const title = getPageTitle(this.data.currentFilter);
+        const titleElements = document.querySelectorAll('#pageTitle');
+        titleElements.forEach(el => el.textContent = title);
+    }
+
     renderRecentPosts() {
-        const filteredPosts = this.filterPosts(this.data.posts);
-        const recentPosts = filteredPosts
-            .sort((a, b) => b.date - a.date)
-            .slice(0, this.data.visiblePosts);
+        const filteredPosts = sortPosts(this.filterPosts(this.data.posts));
+        const recentPosts = filteredPosts.slice(0, this.data.visiblePosts);
         document.getElementById('recentPosts').innerHTML = recentPosts.map(post => this.renderPostCard(post)).join('');
     }
 
@@ -356,7 +368,7 @@ class App {
     }
 
     renderPostsList(posts, elementId) {
-        const filtered = this.filterPosts(posts).slice(0, this.data.visiblePosts);
+        const filtered = sortPosts(this.filterPosts(posts)).slice(0, this.data.visiblePosts);
         const html = filtered.map(post => this.renderPostCard(post)).join('');
         document.getElementById(elementId).innerHTML = html;
     }
@@ -366,6 +378,7 @@ class App {
         this.data.visiblePosts = POSTS_PER_PAGE;
         this.renderTimeFilter();
         this.renderTagFilter();
+        this.updatePageTitle();
         this.showPage('posts');
         this.renderPostsList(this.data.posts, 'allPosts');
     }
@@ -375,6 +388,7 @@ class App {
         this.data.visiblePosts = POSTS_PER_PAGE;
         this.renderTimeFilter();
         this.renderTagFilter();
+        this.updatePageTitle();
         this.renderPostsList(this.data.posts, 'allPosts');
     }
 
@@ -394,6 +408,16 @@ class App {
             const page = document.getElementById(pageId + 'Page');
             if (page) {
                 page.classList.add('active');
+            }
+            
+            if (pageId === 'home') {
+                this.data.currentFilter = { time: 'all', tag: 'all' };
+                this.data.visiblePosts = POSTS_PER_PAGE;
+                this.renderTimeFilter();
+                this.renderTagFilter();
+                this.updatePageTitle();
+            } else if (pageId === 'posts') {
+                this.updatePageTitle();
             }
             
             if (pageId === 'home' || pageId === 'posts') {
