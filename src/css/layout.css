@@ -115,6 +115,38 @@ main {
     gap: 1rem;
 }
 
+.floating-back-btn {
+    position: fixed;
+    bottom: 2rem;
+    right: 2rem;
+    width: 50px;
+    height: 50px;
+    padding: 0;
+    background: rgba(37, 99, 235, 0.6);
+    color: white;
+    border: none;
+    border-radius: 50%;
+    font-size: 1.5rem;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: opacity 0.3s, visibility 0.3s;
+    opacity: 1;
+}
+
+.floating-back-btn.hidden {
+    opacity: 0 !important;
+    visibility: hidden !important;
+    display: flex !important;
+}
+
+.floating-back-btn:hover {
+    background: var(--primary-hover);
+}
+
 footer {
     padding: 1rem 0;
 }

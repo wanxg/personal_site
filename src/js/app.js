@@ -76,6 +76,8 @@ class App {
             savedScrollPosition: 0
         };
         
+        this.floatingBtnTimeout = null;
+        
         this.init();
     }
 
@@ -137,6 +139,7 @@ class App {
         document.getElementById('savePostBtn')?.addEventListener('click', () => this.savePost());
         document.getElementById('cancelEditBtn')?.addEventListener('click', () => this.cancelEdit());
         document.getElementById('deletePostBtn')?.addEventListener('click', () => this.deleteCurrentPost());
+        document.getElementById('floatingBackBtn')?.addEventListener('click', () => this.goBackFromPost());
         
         document.getElementById('timeFilter').addEventListener('click', (e) => {
             console.log('[Event] Time filter clicked:', e.target);
@@ -394,6 +397,13 @@ class App {
 
     showPage(pageId) {
         console.log('[Page] Showing:', pageId);
+        
+        if (pageId !== 'view') {
+            document.getElementById('floatingBackBtn').classList.add('hidden');
+            this.clearFloatingBtnTimer();
+            this.removeFloatingBtnScrollListener();
+        }
+        
         document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
         document.querySelectorAll('.editor-page').forEach(p => {
             p.classList.remove('active');
@@ -435,6 +445,10 @@ class App {
         window.scrollTo({ top: 0 });
         const post = this.data.posts.find(p => p.id === id);
         if (!post) return;
+        
+        this.showFloatingBackBtn();
+        this.setupFloatingBtnScrollListener();
+        
         const tagsHtml = post.tags 
             ? post.tags.map(t => `<span class="tag" onclick="event.stopPropagation();app.filterByTag('${t}')">${t}<span class="remove-tag" onclick="event.stopPropagation();app.removeTagFromPost('${post.id}', '${t}')">&times;</span></span>`).join('')
             : '';
@@ -468,6 +482,47 @@ class App {
         }
         
         this.showPage('view');
+    }
+
+    goBackFromPost() {
+        this.clearFloatingBtnTimer();
+        document.getElementById('floatingBackBtn').classList.add('hidden');
+        this.showPage('home');
+    }
+
+    showFloatingBackBtn() {
+        this.clearFloatingBtnTimer();
+        document.getElementById('floatingBackBtn').classList.remove('hidden');
+        
+        this.floatingBtnTimeout = setTimeout(() => {
+            document.getElementById('floatingBackBtn').classList.add('hidden');
+        }, 3000);
+    }
+
+    clearFloatingBtnTimer() {
+        if (this.floatingBtnTimeout) {
+            clearTimeout(this.floatingBtnTimeout);
+            this.floatingBtnTimeout = null;
+        }
+    }
+
+    setupFloatingBtnScrollListener() {
+        const handleScroll = () => {
+            const pageId = document.querySelector('.page.active')?.id;
+            if (pageId === 'viewPage') {
+                this.showFloatingBackBtn();
+            }
+        };
+        
+        window.addEventListener('scroll', handleScroll);
+        this._floatingBtnScrollHandler = handleScroll;
+    }
+
+    removeFloatingBtnScrollListener() {
+        if (this._floatingBtnScrollHandler) {
+            window.removeEventListener('scroll', this._floatingBtnScrollHandler);
+            this._floatingBtnScrollHandler = null;
+        }
     }
 
     removeTagFromPost(postId, tagToRemove) {
