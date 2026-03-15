@@ -46,6 +46,15 @@
 .editor-toolbar button .icon { font-size: 1rem; }
 .editor-toolbar button .icon-text { font-size: 0.8rem; }
 
+.language-select {
+    padding: 0.4rem 0.6rem;
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 0.375rem;
+    color: var(--text);
+    font-size: 0.875rem;
+}
+
 body.dark-mode .editor-toolbar button {
     background: var(--card-bg);
     color: var(--text);

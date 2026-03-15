@@ -1,23 +1,10 @@
-const STORAGE_KEY = 'personalSpaceData';
+import { STORAGE_KEY, generateId, formatDate, formatMonthYear, getYear } from './utils.js';
+import { loadData, saveData } from './storage.js';
+import { initTagsCombo } from './components/tagsCombo.js';
+import { initModal, showModal, closeModal } from './components/modal.js';
+import { initEditor, togglePreview, updatePreview, saveEditorState, editorUndo, editorRedo, insertMarkdown, insertCodeBlock, resetEditor } from './components/editor.js';
+
 const POSTS_PER_PAGE = 10;
-
-function generateId() {
-    return Date.now().toString(36) + Math.random().toString(36).substr(2);
-}
-
-function formatDate(timestamp) {
-    const date = new Date(timestamp);
-    return date.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
-}
-
-function formatMonthYear(timestamp) {
-    const date = new Date(timestamp);
-    return date.toLocaleDateString('en-US', { year: 'numeric', month: 'long' });
-}
-
-function getYear(timestamp) {
-    return new Date(timestamp).getFullYear();
-}
 
 function parseMarkdown(text) {
     const codeBlocks = [];
@@ -59,20 +46,7 @@ function parseMarkdown(text) {
     return html;
 }
 
-function loadData() {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    if (stored) {
-        const parsed = JSON.parse(stored);
-        return parsed.posts || [];
-    }
-    return [];
-}
-
-function saveData(posts) {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({
-        posts
-    }));
-}
+window.parseMarkdown = parseMarkdown;
 
 class App {
     constructor() {
@@ -83,9 +57,6 @@ class App {
             visiblePosts: POSTS_PER_PAGE,
             isLoading: false
         };
-        this.editorHistory = { undo: [], redo: [] };
-        this.isPreviewMode = false;
-        this.modalCallback = null;
         
         this.init();
     }
@@ -94,11 +65,14 @@ class App {
         console.log('[App] Initializing...');
         this.data.posts = loadData();
         console.log('[App] Posts loaded:', this.data.posts.length);
+        
+        initModal();
+        initEditor();
+        
         this.bindEvents();
-        this.bindModalEvents();
         this.renderAll();
         this.initDarkMode();
-        this.initTagsCombo();
+        initTagsCombo(() => this.getAllTags());
         
         document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
         document.querySelectorAll('.editor-page').forEach(p => {
@@ -113,3 +87,503 @@ class App {
         }
         console.log('[App] Ready');
     }
+
+    getAllTags() {
+        const tags = new Set();
+        this.data.posts.forEach(post => {
+            if (post.tags && post.tags.length > 0) {
+                post.tags.forEach(tag => tags.add(tag));
+            }
+        });
+        return Array.from(tags).sort();
+    }
+
+    saveData() {
+        saveData(this.data.posts);
+    }
+
+    bindEvents() {
+        console.log('[App] Binding events...');
+        
+        document.getElementById('timeFilter').addEventListener('click', (e) => {
+            console.log('[Event] Time filter clicked:', e.target);
+            if (e.target.tagName === 'A') {
+                e.preventDefault();
+                this.data.currentFilter.time = e.target.dataset.filter;
+                this.data.visiblePosts = POSTS_PER_PAGE;
+                this.renderTimeFilter();
+                this.renderPostsList(this.data.posts, 'allPosts');
+                this.showPage('posts');
+            }
+        });
+        document.getElementById('tagFilter').addEventListener('click', (e) => {
+            console.log('[Event] Tag filter clicked:', e.target);
+            if (e.target.tagName === 'A') {
+                e.preventDefault();
+                const filter = e.target.dataset.filter;
+                if (filter === 'all') {
+                    this.clearTagFilter();
+                } else if (filter) {
+                    if (filter === 'tag-None') {
+                        this.data.currentFilter.tag = 'tag-None';
+                        this.data.visiblePosts = POSTS_PER_PAGE;
+                        this.renderTimeFilter();
+                        this.renderTagFilter();
+                        this.showPage('posts');
+                        this.renderPostsList(this.data.posts, 'allPosts');
+                    } else if (filter.startsWith('tag-')) {
+                        const tag = filter.replace('tag-', '');
+                        this.filterByTag(tag);
+                    }
+                }
+            }
+        });
+        document.addEventListener('click', (e) => {
+            const card = e.target.closest('.card');
+            
+            if (card) {
+                const postId = card.dataset.postId;
+                const isTagClick = e.target.closest('.tag');
+                
+                if (postId && !isTagClick) {
+                    this.viewPost(postId);
+                    return;
+                }
+            }
+            const tag = e.target.closest('.tag');
+            if (tag && tag.dataset.tag) {
+                e.stopPropagation();
+                this.filterByTag(tag.dataset.tag);
+                return;
+            }
+        });
+        window.addEventListener('scroll', () => {
+            if (this.isLoading) return;
+            
+            const scrollPosition = window.scrollY + window.innerHeight;
+            const documentHeight = document.documentElement.scrollHeight;
+            
+            const pageId = document.querySelector('.page.active')?.id;
+            if (pageId !== 'homePage' && pageId !== 'postsPage') return;
+            
+            if (scrollPosition >= documentHeight - 200) {
+                this.loadMorePosts();
+            }
+        });
+        document.getElementById('editorContent').addEventListener('keydown', (e) => {
+            if ((e.ctrlKey || e.metaKey) && e.key === 'z') {
+                e.preventDefault();
+                if (e.shiftKey) {
+                    editorRedo();
+                } else {
+                    editorUndo();
+                }
+            }
+            if ((e.ctrlKey || e.metaKey) && e.key === 'p') {
+                e.preventDefault();
+                togglePreview();
+            }
+        });
+        document.getElementById('editorContent').addEventListener('input', () => {
+            saveEditorState();
+            if (this.isPreviewMode) {
+                updatePreview();
+            }
+        });
+    }
+
+    loadMorePosts() {
+        const filteredPosts = this.filterPosts(this.data.posts);
+        if (this.data.visiblePosts >= filteredPosts.length) return;
+        
+        this.isLoading = true;
+        this.data.visiblePosts += POSTS_PER_PAGE;
+        
+        const pageId = document.querySelector('.page.active')?.id;
+        if (pageId === 'postsPage') {
+            this.renderPostsList(this.data.posts, 'allPosts');
+        } else if (pageId === 'homePage') {
+            this.renderRecentPosts();
+        }
+        
+        this.isLoading = false;
+    }
+
+    renderAll() {
+        this.renderTimeFilter();
+        this.renderTagFilter();
+        this.renderRecentPosts();
+    }
+
+    renderRecentPosts() {
+        const filteredPosts = this.filterPosts(this.data.posts);
+        const recentPosts = filteredPosts
+            .sort((a, b) => b.date - a.date)
+            .slice(0, this.data.visiblePosts);
+        document.getElementById('recentPosts').innerHTML = recentPosts.map(post => this.renderPostCard(post)).join('');
+    }
+
+    renderTimeFilter() {
+        const timeGroups = {};
+        this.data.posts.forEach(post => {
+            const year = getYear(post.date);
+            if (!timeGroups[year]) timeGroups[year] = [];
+            timeGroups[year].push(post);
+        });
+        const sortedYears = Object.keys(timeGroups).sort((a, b) => b - a);
+        let html = `<li><a href="#" class="${this.data.currentFilter.time === 'all' ? 'active' : ''}" data-filter="all">All Posts</a></li>`;
+        
+        sortedYears.forEach(year => {
+            const isYearActive = this.data.currentFilter.time === 'year-' + year;
+            html += `<li><a href="#" class="${isYearActive ? 'active' : ''}" data-filter="year-${year}">${year} (${timeGroups[year].length})</a></li>`;
+            const months = {};
+            timeGroups[year].forEach(post => {
+                const monthKey = formatMonthYear(post.date);
+                if (!months[monthKey]) months[monthKey] = [];
+                months[monthKey].push(post);
+            });
+            
+            Object.keys(months).sort((a, b) => new Date(b) - new Date(a)).forEach(month => {
+                const isMonthActive = this.data.currentFilter.time === 'month-' + month;
+                html += `<li><a href="#" class="${isMonthActive ? 'active' : ''}" data-filter="month-${month}">&nbsp;&nbsp;${month} (${months[month].length})</a></li>`;
+            });
+        });
+        document.getElementById('timeFilter').innerHTML = html;
+    }
+
+    renderTagFilter() {
+        const tags = {};
+        let noneCount = 0;
+        
+        this.data.posts.forEach(post => {
+            if (post.tags && post.tags.length > 0) {
+                post.tags.forEach(tag => {
+                    tags[tag] = (tags[tag] || 0) + 1;
+                });
+            } else {
+                noneCount++;
+            }
+        });
+        let html = `<li><a href="#" class="${this.data.currentFilter.tag === 'all' ? 'active' : ''}" data-filter="all" onclick="app.clearTagFilter()">All Tags</a></li>`;
+        
+        if (noneCount > 0) {
+            const isNoneActive = this.data.currentFilter.tag === 'tag-None';
+            html += `<li><a href="#" class="${isNoneActive ? 'active' : ''}" data-filter="tag-None">None (${noneCount})</a></li>`;
+        }
+        
+        Object.keys(tags).sort().forEach(tag => {
+            const isActive = this.data.currentFilter.tag === 'tag-' + tag;
+            html += `<li><a href="#" class="${isActive ? 'active' : ''}" data-filter="tag-${tag}">${tag} (${tags[tag]})</a></li>`;
+        });
+        document.getElementById('tagFilter').innerHTML = html;
+    }
+
+    filterPosts(posts) {
+        const f = this.data.currentFilter;
+        return posts.filter(post => {
+            if (f.time !== 'all') {
+                if (f.time.startsWith('year-')) {
+                    const year = f.time.replace('year-', '');
+                    if (getYear(post.date) !== parseInt(year)) return false;
+                } else if (f.time.startsWith('month-')) {
+                    const month = f.time.replace('month-', '');
+                    if (formatMonthYear(post.date) !== month) return false;
+                }
+            }
+            
+            if (f.tag !== 'all') {
+                if (f.tag === 'tag-None') {
+                    if (post.tags && post.tags.length > 0) return false;
+                } else {
+                    const tag = f.tag.replace('tag-', '');
+                    if (!post.tags || !post.tags.includes(tag)) return false;
+                }
+            }
+            return true;
+        });
+    }
+
+    renderPostCard(post) {
+        const tagsHtml = post.tags 
+            ? post.tags.map(t => `<span class="tag" data-tag="${t}">${t}</span>`).join('')
+            : '';
+        
+        return `
+            <div class="card" data-post-id="${post.id}">
+                <div class="card-header">
+                    <div class="card-title">${post.title}</div>
+                </div>
+                <div class="card-meta">${formatDate(post.date)}</div>
+                <div class="card-excerpt">${post.content.substring(0, 200)}...</div>
+                ${tagsHtml ? `<div style="margin-top:0.5rem;">${tagsHtml}</div>` : ''}
+            </div>
+        `;
+    }
+
+    renderPostsList(posts, elementId) {
+        const filtered = this.filterPosts(posts).slice(0, this.data.visiblePosts);
+        const html = filtered.map(post => this.renderPostCard(post)).join('');
+        document.getElementById(elementId).innerHTML = html;
+    }
+
+    filterByTag(tag) {
+        this.data.currentFilter.tag = 'tag-' + tag;
+        this.data.visiblePosts = POSTS_PER_PAGE;
+        this.renderTimeFilter();
+        this.renderTagFilter();
+        this.showPage('posts');
+        this.renderPostsList(this.data.posts, 'allPosts');
+    }
+
+    clearTagFilter() {
+        this.data.currentFilter.tag = 'all';
+        this.data.visiblePosts = POSTS_PER_PAGE;
+        this.renderTimeFilter();
+        this.renderTagFilter();
+        this.renderPostsList(this.data.posts, 'allPosts');
+    }
+
+    showPage(pageId) {
+        console.log('[Page] Showing:', pageId);
+        document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+        document.querySelectorAll('.editor-page').forEach(p => {
+            p.classList.remove('active');
+            p.style.display = 'none';
+        });
+        
+        if (pageId === 'editor') {
+            const editor = document.getElementById('editorPage');
+            editor.classList.add('active');
+            editor.style.display = 'block';
+        } else {
+            const page = document.getElementById(pageId + 'Page');
+            if (page) {
+                page.classList.add('active');
+            }
+        }
+        
+        window.location.hash = pageId;
+    }
+
+    viewPost(id) {
+        const post = this.data.posts.find(p => p.id === id);
+        if (!post) return;
+        const tagsHtml = post.tags 
+            ? post.tags.map(t => `<span class="tag" onclick="event.stopPropagation();app.filterByTag('${t}')">${t}<span class="remove-tag" onclick="event.stopPropagation();app.removeTagFromPost('${post.id}', '${t}')">&times;</span></span>`).join('')
+            : '';
+        const addTagHtml = `<span class="tag add-tag" onclick="app.addTagToPost('${post.id}')">+ Add Tag</span>`;
+        const html = `
+            <div class="note-view">
+                <div class="note-view-header">
+                    <div class="note-view-title">${post.title}</div>
+                </div>
+                <div class="note-view-meta">${formatDate(post.date)}</div>
+                <div class="note-view-tags">
+                    ${tagsHtml}
+                    ${addTagHtml}
+                </div>
+                <div class="note-view-content">${parseMarkdown(post.content)}</div>
+                <div class="note-view-footer">
+                    <button class="btn btn-primary" onclick="app.editPost('${post.id}')">Edit</button>
+                    <button class="btn btn-secondary" onclick="app.showPage('home')">Back</button>
+                </div>
+            </div>
+        `;
+        document.getElementById('postView').innerHTML = html;
+        
+        if (post.tags && post.tags.length > 0) {
+            post.tags.forEach(tag => {
+                const tagElements = document.querySelectorAll(`#postView .tag[data-tag="${tag}"]`);
+                tagElements.forEach(el => {
+                    el.addEventListener('click', () => this.filterByTag(tag));
+                });
+            });
+        }
+        
+        this.showPage('view');
+        setTimeout(() => Prism.highlightAll(), 100);
+    }
+
+    removeTagFromPost(postId, tagToRemove) {
+        const post = this.data.posts.find(p => p.id === postId);
+        if (!post) return;
+        if (post.tags) {
+            post.tags = post.tags.filter(t => t !== tagToRemove);
+            this.saveData();
+            this.viewPost(postId);
+            this.renderAll();
+        }
+    }
+
+    addTagToPost(postId) {
+        showModal(
+            'Add Tag',
+            'Enter a new tag name:',
+            'input',
+            (newTag) => {
+                if (newTag && newTag.trim()) {
+                    const post = this.data.posts.find(p => p.id === postId);
+                    if (post) {
+                        if (!post.tags) post.tags = [];
+                        if (!post.tags.includes(newTag.trim())) {
+                            post.tags.push(newTag.trim());
+                            this.saveData();
+                            this.viewPost(postId);
+                            this.renderAll();
+                        }
+                    }
+                }
+            }
+        );
+    }
+
+    createNewPost() {
+        window.scrollTo({ top: 0 });
+        this.data.currentPostId = null;
+        document.getElementById('editorTitle').value = '';
+        document.getElementById('editorContent').value = '';
+        document.getElementById('editorTags').value = '';
+        document.getElementById('deletePostBtn').style.display = 'none';
+        resetEditor();
+        this.showPage('editor');
+        document.getElementById('editorContent').focus();
+        saveEditorState();
+    }
+
+    editPost(id) {
+        const post = this.data.posts.find(p => p.id === id);
+        if (!post) return;
+        this.data.currentPostId = id;
+        document.getElementById('editorTitle').value = post.title;
+        document.getElementById('editorContent').value = post.content;
+        document.getElementById('editorTags').value = post.tags ? post.tags.join(', ') : '';
+        
+        document.getElementById('deletePostBtn').style.display = 'block';
+        resetEditor();
+        this.showPage('editor');
+        saveEditorState();
+    }
+
+    savePost() {
+        const title = document.getElementById('editorTitle').value.trim();
+        const content = document.getElementById('editorContent').value.trim();
+        const tagsStr = document.getElementById('editorTags').value;
+        const tags = tagsStr ? tagsStr.split(',').map(t => t.trim()).filter(t => t) : [];
+        
+        if (!title) {
+            showModal('Error', 'Please enter a title', 'alert');
+            return;
+        }
+        
+        if (!content) {
+            showModal('Error', 'Please enter some content', 'alert');
+            return;
+        }
+        
+        if (this.data.currentPostId) {
+            const post = this.data.posts.find(p => p.id === this.data.currentPostId);
+            if (post) {
+                post.title = title;
+                post.content = content;
+                post.tags = tags;
+                post.updatedAt = Date.now();
+            }
+        } else {
+            const newPost = {
+                id: generateId(),
+                title,
+                content,
+                tags,
+                date: Date.now(),
+                updatedAt: Date.now()
+            };
+            this.data.posts.unshift(newPost);
+        }
+        
+        this.saveData();
+        this.renderAll();
+        this.showPage('home');
+    }
+
+    deleteCurrentPost() {
+        showModal(
+            'Delete Post',
+            'Are you sure you want to delete this post?',
+            'confirm',
+            (confirmed) => {
+                if (confirmed) {
+                    this.data.posts = this.data.posts.filter(p => p.id !== this.data.currentPostId);
+                    this.saveData();
+                    this.renderAll();
+                    this.showPage('home');
+                }
+            }
+        );
+    }
+
+    cancelEdit() {
+        this.showPage('home');
+    }
+
+    showModal(title, message, type = 'alert', callback = null) {
+        document.getElementById('modalTitle').textContent = title;
+        document.getElementById('modalMessage').textContent = message;
+        
+        const input = document.getElementById('modalInput');
+        const actions = document.getElementById('modalActions');
+        
+        if (type === 'input') {
+            input.classList.remove('hidden');
+            input.value = '';
+        } else {
+            input.classList.add('hidden');
+        }
+        
+        if (type === 'confirm') {
+            actions.classList.remove('hidden');
+        } else if (type === 'alert') {
+            actions.classList.add('hidden');
+        } else {
+            actions.classList.remove('hidden');
+        }
+        
+        this.modalCallback = callback;
+        
+        document.getElementById('modalOverlay').classList.remove('hidden');
+        
+        if (type === 'input') {
+            input.focus();
+        } else if (type === 'alert') {
+            setTimeout(() => {
+                closeModal();
+            }, 1500);
+        }
+    }
+
+    toggleDarkMode() {
+        const isDarkMode = document.body.classList.toggle('dark-mode');
+        localStorage.setItem('darkMode', isDarkMode);
+        
+        const darkModeToggle = document.getElementById('darkModeToggle');
+        if (darkModeToggle) {
+            darkModeToggle.textContent = isDarkMode ? '☀️' : '🌙';
+        }
+    }
+
+    initDarkMode() {
+        const savedDarkMode = localStorage.getItem('darkMode');
+        if (savedDarkMode === 'true') {
+            document.body.classList.add('dark-mode');
+        }
+
+        const darkModeToggle = document.getElementById('darkModeToggle');
+        if (darkModeToggle) {
+            darkModeToggle.textContent = savedDarkMode === 'true' ? '☀️' : '🌙';
+            darkModeToggle.addEventListener('click', () => {
+                this.toggleDarkMode();
+            });
+        }
+    }
+}
+
+window.app = new App();
