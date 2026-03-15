@@ -461,6 +461,7 @@ class App {
     createNewPost() {
         window.scrollTo({ top: 0 });
         this.data.currentPostId = null;
+        document.body.classList.add('editor-active');
         document.getElementById('editorTitle').value = '';
         document.getElementById('editorContent').value = '';
         document.getElementById('editorTags').value = '';
@@ -476,6 +477,7 @@ class App {
         const post = this.data.posts.find(p => p.id === id);
         if (!post) return;
         this.data.currentPostId = id;
+        document.body.classList.add('editor-active');
         document.getElementById('editorTitle').value = post.title;
         document.getElementById('editorContent').value = post.content;
         document.getElementById('editorTags').value = post.tags ? post.tags.join(', ') : '';
@@ -527,6 +529,7 @@ class App {
         }
         
         this.saveData();
+        document.body.classList.remove('editor-active');
         this.renderAll();
         this.showPage('home');
     }
@@ -548,6 +551,7 @@ class App {
     }
 
     cancelEdit() {
+        document.body.classList.remove('editor-active');
         this.showPage('home');
     }
 

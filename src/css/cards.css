@@ -134,6 +134,7 @@
     display: block;
     padding: 1rem;
     overflow-x: auto;
+    font-size: 0.75rem;
 }
 .note-view-content .markdown-image,
 .note-view-content img {

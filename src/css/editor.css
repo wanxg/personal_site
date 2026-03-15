@@ -110,7 +110,7 @@ body.dark-mode .editor-toolbar button:hover { background: var(--border); }
     border-radius: 0.25rem;
     font-size: 0.875rem;
 }
-.editor-preview pre code { display: block; padding: 1rem; overflow-x: auto; }
+.editor-preview pre code { display: block; padding: 1rem; overflow-x: auto; font-size: 0.75rem; }
 .editor-preview .markdown-image,
 .editor-preview img { max-width: 100%; border-radius: 0.5rem; }
 

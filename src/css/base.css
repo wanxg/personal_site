@@ -54,6 +54,17 @@ a:hover { text-decoration: underline; }
 
 .hidden { display: none !important; }
 
+/* Disable navigation when editor is active */
+body.editor-active .logo,
+body.editor-active .sidebar,
+body.editor-active .sidebar a,
+body.editor-active .new-post-btn,
+body.editor-active .card {
+    pointer-events: none;
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
 /* Prism.js light mode overrides (prism-tomorrow is dark by default) */
 body:not(.dark-mode) code[class*="language-"],
 body:not(.dark-mode) pre[class*="language-"] {
