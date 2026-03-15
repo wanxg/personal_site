@@ -2,6 +2,10 @@ let editorHistory = { undo: [], redo: [] };
 let isPreviewMode = false;
 let onChangeCallback = null;
 
+export function getIsPreviewMode() {
+    return isPreviewMode;
+}
+
 export function initEditor(onChange = null) {
     onChangeCallback = onChange;
     

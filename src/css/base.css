@@ -53,3 +53,78 @@ a:hover { text-decoration: underline; }
 .btn-sm { padding: 0.25rem 0.5rem; font-size: 0.75rem; }
 
 .hidden { display: none !important; }
+
+/* Prism.js light mode overrides (prism-tomorrow is dark by default) */
+body:not(.dark-mode) code[class*="language-"],
+body:not(.dark-mode) pre[class*="language-"] {
+    background: #f5f5f5;
+    color: #333;
+}
+
+body:not(.dark-mode) .token.comment,
+body:not(.dark-mode) .token.prolog,
+body:not(.dark-mode) .token.doctype,
+body:not(.dark-mode) .token.cdata {
+    color: #708090;
+}
+
+body:not(.dark-mode) .token.punctuation {
+    color: #333;
+}
+
+body:not(.dark-mode) .token.property,
+body:not(.dark-mode) .token.keyword,
+body:not(.dark-mode) .token.tag {
+    color: #d73a49;
+}
+
+body:not(.dark-mode) .token.class-name {
+    color: #6f42c1;
+}
+
+body:not(.dark-mode) .token.boolean,
+body:not(.dark-mode) .token.constant {
+    color: #005cc5;
+}
+
+body:not(.dark-mode) .token.symbol,
+body:not(.dark-mode) .token.deleted {
+    color: #d73a49;
+}
+
+body:not(.dark-mode) .token.number {
+    color: #005cc5;
+}
+
+body:not(.dark-mode) .token.selector,
+body:not(.dark-mode) .token.attr-name,
+body:not(.dark-mode) .token.string,
+body:not(.dark-mode) .token.char,
+body:not(.dark-mode) .token.builtin {
+    color: #22863a;
+}
+
+body:not(.dark-mode) .token.variable,
+body:not(.dark-mode) .token.inserted {
+    color: #22863a;
+}
+
+body:not(.dark-mode) .token.operator,
+body:not(.dark-mode) .token.entity,
+body:not(.dark-mode) .token.url {
+    color: #333;
+}
+
+body:not(.dark-mode) .token.atrule,
+body:not(.dark-mode) .token.attr-value {
+    color: #d73a49;
+}
+
+body:not(.dark-mode) .token.function {
+    color: #6f42c1;
+}
+
+body:not(.dark-mode) .token.regex,
+body:not(.dark-mode) .token.important {
+    color: #e36209;
+}

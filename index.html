@@ -8,7 +8,7 @@
 <body>
     <header>
         <div class="container">
-            <div class="logo" onclick="app.showPage('home')">Xiaolong's Space</div>
+            <div class="logo" id="logo">Xiaolong's Space</div>
             <button id="darkModeToggle" class="btn btn-secondary">🌙</button>
         </div>
     </header>
@@ -27,7 +27,7 @@
                     <li><a href="#" data-filter="all">All Tags</a></li>
                 </ul>
             </div>
-            <button class="new-post-btn" onclick="app.createNewPost()">+ New Post</button>
+            <button class="new-post-btn" id="newPostBtn">+ New Post</button>
         </aside>
 
         <div class="content">
@@ -88,11 +88,11 @@
                     </div>
                     <div class="editor-actions">
                         <div class="actions-left">
-                            <button class="btn btn-danger" id="deletePostBtn" style="display:none;" onclick="app.deleteCurrentPost()">Delete</button>
+                            <button class="btn btn-danger" id="deletePostBtn" style="display:none;">Delete</button>
                         </div>
                         <div class="actions-right">
-                            <button class="btn btn-primary" onclick="app.savePost()">Save</button>
-                            <button class="btn btn-secondary" onclick="app.cancelEdit()">Back</button>
+                            <button class="btn btn-primary" id="savePostBtn">Save</button>
+                            <button class="btn btn-secondary" id="cancelEditBtn">Back</button>
                         </div>
                     </div>
                 </div>
@@ -119,8 +119,12 @@
         </div>
     </footer>
 
-    <!-- Load Prism core and C language first (required by C++) -->
+    <!-- Load Prism CSS theme -->
+    <link href="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet">
+    
+    <!-- Load Prism core first, then DOMPurify for XSS protection -->
     <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/prism.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/dompurify@3.0.6/dist/purify.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-c.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-cpp.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-python.min.js"></script>

@@ -1,8 +1,8 @@
-import { STORAGE_KEY, generateId, formatDate, formatMonthYear, getYear } from './utils.js';
+import { STORAGE_KEY, generateId, formatDate, formatMonthYear, getYear, sanitizeTag } from './utils.js';
 import { loadData, saveData } from './storage.js';
 import { initTagsCombo } from './components/tagsCombo.js';
 import { initModal, showModal, closeModal } from './components/modal.js';
-import { initEditor, togglePreview, updatePreview, saveEditorState, editorUndo, editorRedo, insertMarkdown, insertCodeBlock, resetEditor } from './components/editor.js';
+import { initEditor, togglePreview, updatePreview, saveEditorState, editorUndo, editorRedo, insertMarkdown, insertCodeBlock, resetEditor, getIsPreviewMode } from './components/editor.js';
 
 const POSTS_PER_PAGE = 10;
 
@@ -19,12 +19,19 @@ function parseMarkdown(text) {
             console.log('Prism highlight error:', e);
         }
         const placeholder = `__CODEBLOCK_${codeBlocks.length}__`;
+        const escapedCode = code
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;');
         codeBlocks.push(`<pre class="language-${language}"><code class="language-${language}">${highlighted}</code></pre>`);
         return placeholder;
     });
     
     html = html.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    html = html.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, '<img src="$2" alt="$1" class="markdown-image">');
+    html = html.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (match, alt, url) => {
+        const safeUrl = url.replace(/javascript:/gi, '').replace(/on\w+=/gi, '');
+        return `<img src="${safeUrl}" alt="${alt}" class="markdown-image" onerror="this.style.display='none'">`;
+    });
     html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
     html = html.replace(/^### (.+)$/gm, '<h3>$1</h3>');
     html = html.replace(/^## (.+)$/gm, '<h2>$1</h2>');
@@ -32,7 +39,10 @@ function parseMarkdown(text) {
     html = html.replace(/\*\*\*(.+?)\*\*\*/g, '<strong><em>$1</em></strong>');
     html = html.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
     html = html.replace(/\*(.+?)\*/g, '<em>$1</em>');
-    html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>');
+    html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (match, text, url) => {
+        const safeUrl = url.replace(/javascript:/gi, '').replace(/on\w+=/gi, '');
+        return `<a href="${safeUrl}" rel="noopener noreferrer">${text}</a>`;
+    });
     html = html.replace(/^\d+\. (.+)$/gm, '<li>$1</li>');
     html = html.replace(/^- (.+)$/gm, '<li>$1</li>');
     html = html.replace(/(<li>.*<\/li>)/gs, '<ul>$1</ul>');
@@ -42,6 +52,13 @@ function parseMarkdown(text) {
     codeBlocks.forEach((block, i) => {
         html = html.replace(`__CODEBLOCK_${i}__`, block);
     });
+    
+    if (typeof DOMPurify !== 'undefined') {
+        html = DOMPurify.sanitize(html, {
+            ADD_ATTR: ['rel'],
+            FORBID_TAGS: ['script', 'iframe', 'object', 'embed', 'form', 'input']
+        });
+    }
     
     return html;
 }
@@ -55,7 +72,8 @@ class App {
             currentFilter: { time: 'all', tag: 'all' },
             currentPostId: null,
             visiblePosts: POSTS_PER_PAGE,
-            isLoading: false
+            isLoading: false,
+            savedScrollPosition: 0
         };
         
         this.init();
@@ -104,6 +122,15 @@ class App {
 
     bindEvents() {
         console.log('[App] Binding events...');
+        
+        document.getElementById('logo')?.addEventListener('click', () => {
+            this.data.savedScrollPosition = 0;
+            this.showPage('home');
+        });
+        document.getElementById('newPostBtn')?.addEventListener('click', () => this.createNewPost());
+        document.getElementById('savePostBtn')?.addEventListener('click', () => this.savePost());
+        document.getElementById('cancelEditBtn')?.addEventListener('click', () => this.cancelEdit());
+        document.getElementById('deletePostBtn')?.addEventListener('click', () => this.deleteCurrentPost());
         
         document.getElementById('timeFilter').addEventListener('click', (e) => {
             console.log('[Event] Time filter clicked:', e.target);
@@ -170,23 +197,9 @@ class App {
                 this.loadMorePosts();
             }
         });
-        document.getElementById('editorContent').addEventListener('keydown', (e) => {
-            if ((e.ctrlKey || e.metaKey) && e.key === 'z') {
-                e.preventDefault();
-                if (e.shiftKey) {
-                    editorRedo();
-                } else {
-                    editorUndo();
-                }
-            }
-            if ((e.ctrlKey || e.metaKey) && e.key === 'p') {
-                e.preventDefault();
-                togglePreview();
-            }
-        });
         document.getElementById('editorContent').addEventListener('input', () => {
             saveEditorState();
-            if (this.isPreviewMode) {
+            if (getIsPreviewMode()) {
                 updatePreview();
             }
         });
@@ -360,12 +373,20 @@ class App {
             if (page) {
                 page.classList.add('active');
             }
+            
+            if (pageId === 'home' || pageId === 'posts') {
+                setTimeout(() => {
+                    window.scrollTo({ top: this.data.savedScrollPosition });
+                }, 0);
+            }
         }
         
         window.location.hash = pageId;
     }
 
     viewPost(id) {
+        this.data.savedScrollPosition = window.scrollY;
+        window.scrollTo({ top: 0 });
         const post = this.data.posts.find(p => p.id === id);
         if (!post) return;
         const tagsHtml = post.tags 
@@ -401,7 +422,6 @@ class App {
         }
         
         this.showPage('view');
-        setTimeout(() => Prism.highlightAll(), 100);
     }
 
     removeTagFromPost(postId, tagToRemove) {
@@ -421,12 +441,13 @@ class App {
             'Enter a new tag name:',
             'input',
             (newTag) => {
-                if (newTag && newTag.trim()) {
+                const sanitized = sanitizeTag(newTag);
+                if (sanitized) {
                     const post = this.data.posts.find(p => p.id === postId);
                     if (post) {
                         if (!post.tags) post.tags = [];
-                        if (!post.tags.includes(newTag.trim())) {
-                            post.tags.push(newTag.trim());
+                        if (!post.tags.includes(sanitized)) {
+                            post.tags.push(sanitized);
                             this.saveData();
                             this.viewPost(postId);
                             this.renderAll();
@@ -451,6 +472,7 @@ class App {
     }
 
     editPost(id) {
+        window.scrollTo({ top: 0 });
         const post = this.data.posts.find(p => p.id === id);
         if (!post) return;
         this.data.currentPostId = id;
@@ -468,7 +490,11 @@ class App {
         const title = document.getElementById('editorTitle').value.trim();
         const content = document.getElementById('editorContent').value.trim();
         const tagsStr = document.getElementById('editorTags').value;
-        const tags = tagsStr ? tagsStr.split(',').map(t => t.trim()).filter(t => t) : [];
+        const tags = tagsStr 
+            ? tagsStr.split(',')
+                .map(t => sanitizeTag(t))
+                .filter(t => t)
+            : [];
         
         if (!title) {
             showModal('Error', 'Please enter a title', 'alert');
