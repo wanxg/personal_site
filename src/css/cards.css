@@ -26,9 +26,41 @@
 }
 
 .card-meta {
-    font-size: 0.8rem;
+    font-size: 0.75rem;
     color: var(--text-secondary);
     margin-bottom: 0.5rem;
+}
+
+.card-divider {
+    margin: 0 0.3rem;
+}
+
+.card-updated {
+    color: var(--primary);
+}
+
+.card-thumbnail {
+    margin-bottom: 0.75rem;
+    margin-right: 1rem;
+    border-radius: 0.5rem;
+    overflow: hidden;
+    float: left;
+}
+
+.card-thumbnail img {
+    width: 180px;
+    height: auto;
+    display: block;
+}
+
+.card::after {
+    content: "";
+    display: table;
+    clear: both;
+}
+
+.card-tags {
+    margin-top: 0.75rem;
 }
 
 .card-excerpt {

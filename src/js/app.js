@@ -1,4 +1,4 @@
-import { STORAGE_KEY, generateId, formatDate, formatMonthYear, getYear, sanitizeTag } from './utils.js';
+import { STORAGE_KEY, generateId, formatDate, formatMonthYear, getYear, sanitizeTag, getFirstParagraph, getReadingTime, getWordCount, getFirstImage, getRelativeTime, stripMarkdown } from './utils.js';
 import { loadData, saveData } from './storage.js';
 import { initTagsCombo } from './components/tagsCombo.js';
 import { initModal, showModal, closeModal } from './components/modal.js';
@@ -321,14 +321,36 @@ class App {
             ? post.tags.map(t => `<span class="tag" data-tag="${t}">${t}</span>`).join('')
             : '';
         
+        const excerpt = stripMarkdown(getFirstParagraph(post.content));
+        const readingTime = getReadingTime(post.content);
+        const wordCount = getWordCount(post.content);
+        const image = getFirstImage(post.content);
+        
+        const isUpdated = post.updatedAt && post.updatedAt !== post.date;
+        const updatedHtml = isUpdated 
+            ? `<span class="card-updated">Updated ${getRelativeTime(post.updatedAt)}</span>` 
+            : '';
+        
+        const thumbnailHtml = image 
+            ? `<div class="card-thumbnail"><img src="${image.url}" alt="${image.alt}" onerror="this.style.display='none'"></div>` 
+            : '';
+        
         return `
             <div class="card" data-post-id="${post.id}">
+                ${thumbnailHtml}
                 <div class="card-header">
                     <div class="card-title">${post.title}</div>
                 </div>
-                <div class="card-meta">${formatDate(post.date)}</div>
-                <div class="card-excerpt">${post.content.substring(0, 200)}...</div>
-                ${tagsHtml ? `<div style="margin-top:0.5rem;">${tagsHtml}</div>` : ''}
+                <div class="card-meta">
+                    ${formatDate(post.date)} 
+                    <span class="card-divider">·</span> 
+                    ${readingTime} min read 
+                    <span class="card-divider">·</span> 
+                    ${wordCount} words
+                    ${updatedHtml ? `<span class="card-divider">·</span> ${updatedHtml}` : ''}
+                </div>
+                <div class="card-excerpt">${excerpt}</div>
+                ${tagsHtml ? `<div class="card-tags">${tagsHtml}</div>` : ''}
             </div>
         `;
     }
